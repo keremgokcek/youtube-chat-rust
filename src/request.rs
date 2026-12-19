@@ -78,7 +78,7 @@ impl Client {
         let datasync_id_regex = Regex::new(r#""datasyncId":"([0-9]{21})"#).unwrap();
         let replay_regex = Regex::new(r#"['"]isReplay['"]:\s*(true)"#).unwrap();
         let api_key_regex = Regex::new(r#"['"]INNERTUBE_API_KEY['"]:\s*['"](.+?)['"]"#).unwrap();
-        let client_version_regex = Regex::new(r#"['"]clientVersion['"]:\s*['"]([\d.]+?)['"]"#).unwrap();
+        let client_version_regex = Regex::new(r#"['"]clientVersion['"]:\s*['"](.+?)['"]"#).unwrap();
         let continuation_regex = Regex::new(r#"['"]continuation['"]:\s*['"](.+?)['"]"#).unwrap();
 
         #[cfg(feature = "cookies")]
