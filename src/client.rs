@@ -26,6 +26,7 @@ pub trait EventHandler: Send + Sync {
     async fn on_membership_claim(&self, _membership_claim: &MembershipClaim) {}
 
     // Moderator events
+    async fn on_automod_message(&self, _target_message: &TextMessage) {}
     async fn on_user_timeout(&self, _timeout_message: &TimeoutMessage) {}
     async fn on_user_ban(&self, _ban_message: &BanMessage) {}
     async fn on_user_unban(&self, _unban_message: &UnbanMessage) {}
@@ -140,6 +141,7 @@ impl Client {
                                             Message::MembershipMilestone(ref milestone) => self.handler.on_membership_milestone(milestone).await,
                                             Message::MembershipGift(ref gift) => self.handler.on_membership_gift(gift).await,
                                             Message::MembershipClaim(ref claim) => self.handler.on_membership_claim(claim).await,
+                                            Message::AutoModMessage(ref automod) => self.handler.on_automod_message(&automod.item).await,
                                             Message::TimeoutMessage(ref timeout) => self.handler.on_user_timeout(timeout).await,
                                             Message::BanMessage(ref ban) => self.handler.on_user_ban(ban).await,
                                             Message::UnbanMessage(ref unban) => self.handler.on_user_unban(unban).await,
