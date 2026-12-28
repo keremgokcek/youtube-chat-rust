@@ -1,5 +1,6 @@
 use crate::client::Client;
 use crate::internal::common::SimpleText;
+use crate::internal::metadata::UpdatedMetadata;
 use crate::internal::{ChatContinuation, Continuation, ContinuationContents, GetChatResponse};
 use crate::types::StreamDetails;
 use regex::Regex;
@@ -35,13 +36,16 @@ struct LiveBroadcastDetails {
 
 #[derive(Debug)]
 pub(crate) struct LivePageData {
+    pub(crate) video_id: String,
     #[cfg(feature = "cookies")]
     pub(crate) datasync_id: Option<String>,
     pub(crate) api_key: String,
     pub(crate) client_version: String,
     pub(crate) continuation: String,
+    pub(crate) metadata_continuation: Option<String>,
 }
 
+#[derive(Debug)]
 pub(crate) enum Error {
     NetworkError(reqwest::Error),
     StreamEnded,
@@ -98,11 +102,13 @@ impl Client {
         let continuation = continuation_regex.captures(&body).and_then(|s| s.get(1)).expect("Continuation was not found").as_str().to_owned();
 
         self.live_page_data = Some(LivePageData {
+            video_id: stream_details.video_id.clone(),
             #[cfg(feature = "cookies")]
             datasync_id,
             api_key,
             client_version,
             continuation,
+            metadata_continuation: None,
         });
 
         Ok(Some(stream_details))
@@ -178,6 +184,50 @@ impl Client {
 
         Ok(continuation_contents)
     }
+
+    pub(crate) async fn fetch_metadata(&mut self) -> Result<UpdatedMetadata, Error> {
+        let page_data = self.live_page_data.as_mut().expect("PageData doesn't exist, run get_options_from_live_page first");
+
+        let url = format!("https://www.youtube.com/youtubei/v1/updated_metadata?key={}", page_data.api_key);
+        let body = UpdatedMetadataBody {
+            context: ContextBody {
+                client: ClientBody {
+                    client_name: "WEB".to_string(),
+                    client_version: page_data.client_version.clone(),
+                    hl: "en".to_string(),
+                },
+            },
+            video_id: if page_data.metadata_continuation.is_none() {
+                Some(page_data.video_id.clone())
+            } else {
+                None
+            },
+            continuation: page_data.metadata_continuation.clone(),
+        };
+
+        let resp = self.session.post(url).json(&body).send().await.unwrap();
+
+        let bytes = resp.bytes().await?;
+
+        // DEBUG
+        write("last_updated_metadata.json", &bytes).unwrap();
+
+        let json: UpdatedMetadata = match serde_json::from_slice(&bytes) {
+            Ok(json) => json,
+            Err(e) => {
+                println!("This is the error object: \"{e:#?}\"");
+                todo!()
+            }
+        };
+
+        let continuation = match &json.continuation {
+            Continuation::Invalidation { continuation } => continuation.clone(),
+            Continuation::Timed { continuation } => continuation.clone(),
+        };
+        page_data.metadata_continuation = Some(continuation);
+
+        Ok(json)
+    }
 }
 
 #[derive(Serialize)]
@@ -195,4 +245,14 @@ struct ClientBody {
     client_name: String,
     client_version: String,
     hl: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdatedMetadataBody {
+    context: ContextBody,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    video_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    continuation: Option<String>,
 }

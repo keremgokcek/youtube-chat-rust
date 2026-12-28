@@ -12,3 +12,10 @@ pub struct StreamDetails {
     #[cfg(feature = "jiff")]
     pub start_timestamp: i64,
 }
+
+#[derive(Debug, Default)]
+pub struct Metadata {
+    pub is_live: bool,
+    pub viewer_count: u32,
+    pub like_count: u32,
+}

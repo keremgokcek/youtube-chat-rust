@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 pub mod banner;
 pub mod common;
 pub mod message;
+pub mod metadata;
 pub mod poll;
 pub mod ticker;
 

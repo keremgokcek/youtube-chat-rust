@@ -1,11 +1,12 @@
+use crate::internal::metadata::MetadataAction;
 use crate::request::{Error, LivePageData};
-use crate::types::StreamDetails;
 use crate::types::event::Event;
 use crate::types::message::{
     BanMessage, MembershipClaim, MembershipGift, MembershipMilestone, Message, NewMembership, SuperChat, SuperSticker, TextMessage, TimeoutMessage,
     UnbanMessage, UpgradeMembership,
 };
 use crate::types::poll::Poll;
+use crate::types::{Metadata, StreamDetails};
 use async_trait::async_trait;
 use std::collections::HashSet;
 use tokio::time::{Duration, sleep};
@@ -34,6 +35,7 @@ pub trait EventHandler: Send + Sync {
     async fn on_poll_remove(&self, _poll: &Poll) {}
 
     async fn on_stream_start(&self, _stream_details: StreamDetails) {}
+    async fn on_stream_update(&self, _metadata: Metadata) {}
     async fn on_stream_end(&self) {}
 }
 
@@ -116,6 +118,7 @@ impl Client {
                 sleep(Duration::from_secs(30)).await;
             }
 
+            let mut timer = 0;
             loop {
                 match self.fetch_chat().await {
                     Ok(resp) => {
@@ -222,7 +225,31 @@ impl Client {
                     }
                 }
 
+                if timer == 5 {
+                    match self.fetch_metadata().await {
+                        Ok(resp) => {
+                            let mut metadata = Metadata::default();
+                            for mutation in resp.framework_updates.entity_batch_update.mutations {
+                                metadata.like_count = mutation.payload.like_count_entity.like_count_if_indifferent_number.parse().unwrap();
+                            }
+                            for action in resp.actions {
+                                match action {
+                                    MetadataAction::UpdateViewership { view_count } => {
+                                        metadata.is_live = view_count.video_view_count_renderer.is_live;
+                                        metadata.viewer_count = view_count.video_view_count_renderer.original_view_count.parse().unwrap()
+                                    }
+                                    _ => {}
+                                }
+                            }
+                            self.handler.on_stream_update(metadata).await;
+                        }
+                        Err(e) => panic!("{e:#?}"),
+                    };
+                    timer = 0;
+                }
+
                 sleep(Duration::from_secs(1)).await;
+                timer += 1;
             }
 
             sleep(Duration::from_secs(30)).await;
