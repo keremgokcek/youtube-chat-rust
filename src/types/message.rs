@@ -105,7 +105,7 @@ impl TryFrom<&MessageItem> for Message {
                             unreachable!("Tier not detected on new membership")
                         };
                         let title: Vec<_> = runs.runs.iter().map(MessagePart::from).collect();
-                        if let Some(a) = runs.runs.get(0)
+                        if let Some(a) = runs.runs.first()
                             && let Run::Text(b) = a
                             && b.text.contains("Upgraded")
                         {
@@ -322,16 +322,19 @@ impl TryFrom<&MessageItem> for Message {
 impl From<&Run> for MessagePart {
     fn from(value: &Run) -> Self {
         match value {
-            Run::Text(t) => match &t.navigation_endpoint {
-                Some(n) => {
-                    if n.url_endpoint.url.starts_with("https://www.youtube.com/redirect") {
-                        MessagePart::Link(Url::parse(&n.url_endpoint.url).unwrap().query_pairs().find(|(k, _)| k == "q").map(|(_, v)| v.into_owned()).unwrap())
+            Run::Text(t) => {
+                if let Some(n) = &t.navigation_endpoint
+                    && let Some(u) = &n.url_endpoint
+                {
+                    if u.url.starts_with("https://www.youtube.com/redirect") {
+                        MessagePart::Link(Url::parse(&u.url).unwrap().query_pairs().find(|(k, _)| k == "q").map(|(_, v)| v.into_owned()).unwrap())
                     } else {
-                        MessagePart::Link(n.url_endpoint.url.clone())
+                        MessagePart::Link(u.url.clone())
                     }
+                } else {
+                    MessagePart::Text(t.text.clone())
                 }
-                None => MessagePart::Text(t.text.clone()),
-            },
+            }
             Run::Emoji { emoji } => MessagePart::Emoji(
                 if let Some(is_custom_emoji) = emoji.is_custom_emoji
                     && is_custom_emoji

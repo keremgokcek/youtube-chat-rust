@@ -44,13 +44,12 @@ pub struct Text {
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NavigationEndpoint {
-    pub url_endpoint: UrlEndpoint,
+    pub url_endpoint: Option<UrlEndpoint>,
 }
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UrlEndpoint {
     pub url: String,
-    pub target: String,
     pub nofollow: bool,
 }
 #[derive(Debug, Deserialize, Serialize)]
