@@ -179,6 +179,7 @@ impl Client {
         let continuation = match &continuation_contents.live_chat_continuation.continuations.first().unwrap() {
             Continuation::Invalidation { continuation } => continuation.clone(),
             Continuation::Timed { continuation } => continuation.clone(),
+            Continuation::Reload { continuation } => continuation.clone(),
         };
         page_data.continuation = continuation;
 
@@ -223,6 +224,7 @@ impl Client {
         let continuation = match &json.continuation {
             Continuation::Invalidation { continuation } => continuation.clone(),
             Continuation::Timed { continuation } => continuation.clone(),
+            Continuation::Reload { continuation } => continuation.clone(),
         };
         page_data.metadata_continuation = Some(continuation);
 

@@ -37,6 +37,8 @@ pub enum Continuation {
     Invalidation { continuation: String },
     #[serde(rename = "timedContinuationData")]
     Timed { continuation: String },
+    #[serde(rename = "reloadContinuationData")]
+    Reload { continuation: String },
 }
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
