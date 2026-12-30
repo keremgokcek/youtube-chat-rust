@@ -1,4 +1,4 @@
-use super::message::{Message, MessagePart};
+use super::message::{AutoModState, Message, MessagePart};
 use super::poll::Poll;
 use crate::internal::common::Run;
 use crate::internal::{Action, banner::BannerItem};
@@ -18,6 +18,9 @@ pub enum Event {
         target_item_id: String,
         replacement_item: Message,
     },
+    MessageHidden {
+        target_item_id: String,
+    },
     /// Message deleted by author or moderator (Not used when user is moderator)
     MessageDeleted {
         target_item_id: String,
@@ -33,6 +36,11 @@ pub enum Event {
     ModeratorActive {},
 
     // Moderator Events
+    /// AutoMod message hidden by a moderator
+    MessageHiddenByModerator {
+        target_item_id: String,
+        moderator_username: String,
+    },
     /// Message deleted by the message author himself
     MessageDeletedByAuthor {
         target_item_id: String,
@@ -81,10 +89,30 @@ impl TryFrom<&Action> for Event {
             Action::ReplaceChatItem {
                 target_item_id,
                 replacement_item,
-            } => Event::MessageApproved {
-                target_item_id: target_item_id.into(),
-                replacement_item: replacement_item.try_into()?,
-            },
+            } => {
+                let target_item_id = target_item_id.clone();
+                let replacement_item = replacement_item.try_into()?;
+
+                match replacement_item {
+                    // AutoModMessage hidden + Authenticated user is moderator
+                    Message::AutoModMessage(automod) => {
+                        let AutoModState::Hidden { moderator_username } = automod.state else {
+                            unreachable!("Non-hidden automod message can not be replaced.")
+                        };
+                        Event::MessageHiddenByModerator {
+                            target_item_id,
+                            moderator_username,
+                        }
+                    }
+                    // AutoModMessage hidden + Regular user / Anonymous
+                    Message::Placeholder(_) => Event::MessageHidden { target_item_id },
+                    // AutoModMessage approved
+                    _ => Event::MessageApproved {
+                        target_item_id,
+                        replacement_item,
+                    },
+                }
+            }
             Action::RemoveChatItem { target_item_id } => Event::MessageDeleted {
                 target_item_id: target_item_id.into(),
             },

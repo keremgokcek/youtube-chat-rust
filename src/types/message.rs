@@ -53,18 +53,38 @@ impl TryFrom<&MessageItem> for Message {
                 timestamp_usec,
                 author_badges,
                 author_external_channel_id,
+                deleted_state_message,
             } => {
-                let id = id.to_string();
-                let timestamp: u64 = timestamp_usec.parse().unwrap();
-                let contents: Vec<MessagePart> = message.runs.iter().map(MessagePart::from).collect();
+                let id = id.clone();
+                let timestamp = timestamp_usec.parse().unwrap();
+                let contents = message.runs.iter().map(MessagePart::from).collect();
                 let author = convert_to_author(author_external_channel_id, author_photo, author_name, author_badges);
 
-                Message::TextMessage(TextMessage {
-                    author,
-                    timestamp,
-                    contents,
-                    id,
-                })
+                if let Some(title) = deleted_state_message.as_ref().map(|s| s.runs.iter().map(MessagePart::from).collect::<Vec<_>>()) {
+                    let Some(MessagePart::Text(moderator_username)) = title.get(1).map(|s| s.clone()) else {
+                        unreachable!("Unexpected deleted state message format.")
+                    };
+
+                    Message::AutoModMessage(AutoModMessage {
+                        id: id.clone(),
+                        item: TextMessage {
+                            author,
+                            timestamp,
+                            contents,
+                            id,
+                        },
+                        timestamp,
+                        title,
+                        state: AutoModState::Hidden { moderator_username },
+                    })
+                } else {
+                    Message::TextMessage(TextMessage {
+                        author,
+                        timestamp,
+                        contents,
+                        id,
+                    })
+                }
             }
             MessageItem::MembershipItem {
                 author_badges,
@@ -263,14 +283,22 @@ impl TryFrom<&MessageItem> for Message {
                 header_text,
             } => {
                 let id = id.to_string();
-                let auto_mod_item: Message = auto_moderated_item.as_ref().try_into()?;
-                let timestamp: u64 = timestamp_usec.parse().unwrap();
-                let title: Vec<MessagePart> = header_text.runs.iter().map(MessagePart::from).collect();
+                let auto_mod_item = auto_moderated_item.as_ref().try_into()?;
+                let timestamp = timestamp_usec.parse().unwrap();
+                let title = header_text.runs.iter().map(MessagePart::from).collect();
+                let state = AutoModState::Waiting;
 
-                match auto_mod_item {
-                    Message::TextMessage(item) => Message::AutoModMessage(AutoModMessage { id, item, timestamp, title }),
-                    _ => unreachable!("AutoModMessage without TextMessage"),
-                }
+                let Message::TextMessage(item) = auto_mod_item else {
+                    unreachable!("AutoModMessage without TextMessage")
+                };
+
+                Message::AutoModMessage(AutoModMessage {
+                    id,
+                    item,
+                    timestamp,
+                    title,
+                    state,
+                })
             }
             MessageItem::ModerationMessage { id, message, timestamp_usec } => {
                 let id = id.to_string();
@@ -458,6 +486,11 @@ pub struct Placeholder {
 // Moderator only types
 
 #[derive(Clone, Debug, Eq, Hash, Deserialize, PartialEq, Serialize)]
+pub enum AutoModState {
+    Waiting,
+    Hidden { moderator_username: String },
+}
+#[derive(Clone, Debug, Eq, Hash, Deserialize, PartialEq, Serialize)]
 pub struct AutoModMessage {
     pub id: String,
     /// Target message that is detected by AutoMod
@@ -465,6 +498,7 @@ pub struct AutoModMessage {
     pub timestamp: u64,
     /// Reason (This message is held for review.)
     pub title: Vec<MessagePart>,
+    pub state: AutoModState,
 }
 #[derive(Clone, Debug, Eq, Hash, Deserialize, PartialEq, Serialize)]
 pub struct TimeoutMessage {

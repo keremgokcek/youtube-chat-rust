@@ -13,6 +13,7 @@ pub enum MessageItem {
         timestamp_usec: String,
         author_badges: Option<Vec<LiveChatAuthorBadgeRendererWrapper>>,
         author_external_channel_id: String,
+        deleted_state_message: Option<Runs>,
     },
     #[serde(rename = "liveChatMembershipItemRenderer")]
     MembershipItem {
